@@ -301,6 +301,29 @@ class ColibriV2SessionManager @JvmOverloads constructor(
         return participantsRemoved
     }
 
+    // Retain restrictions across ICE restarts and bridge moves for this meeting.
+    private val pluginPermissions = mutableMapOf<String, Int>()
+
+    override fun updatePluginPermissions(endpointId: String, mask: Int): Boolean {
+        require(mask in 0..7)
+        val participant: ParticipantInfo
+        val collector: StanzaCollector
+        synchronized(syncRoot) {
+            participant = participants[endpointId] ?: return false
+            pluginPermissions[endpointId] = mask
+            collector = participant.session.sendPluginPermissions(endpointId, mask)
+        }
+        try {
+            val reply = collector.nextResult<IQ>(3000) as? ConferenceModifiedIQ ?: return false
+            return synchronized(syncRoot) {
+                participants[endpointId] === participant && pluginPermissions[endpointId] == mask &&
+                    reply.endpoints.any { it.id == endpointId && it.hasCapability("streamapi-permissions-v1-$mask") }
+            }
+        } finally {
+            collector.cancel()
+        }
+    }
+
     override fun mute(participantIds: Set<String>, doMute: Boolean, mediaType: MediaType): Boolean {
         require(mediaType == MediaType.AUDIO || mediaType == MediaType.VIDEO) {
             "Unsupported media type: $mediaType"
@@ -725,6 +748,7 @@ class ColibriV2SessionManager @JvmOverloads constructor(
                 )
             }
             participantInfo = ParticipantInfo(participant, session)
+            participantInfo.pluginPermissionMask = pluginPermissions[participant.id]
             session.endpointAdded()
             stanzaCollector = session.sendAllocationRequest(participantInfo)
             add(participantInfo)
@@ -774,6 +798,13 @@ class ColibriV2SessionManager @JvmOverloads constructor(
                 throw ColibriSessionGoneException("Participant no longer active: ${participantInfo.id}")
             }
             try {
+                participantInfo.pluginPermissionMask?.let { mask ->
+                    if (response !is ConferenceModifiedIQ || response.endpoints.none {
+                        it.id == participantInfo.id && it.hasCapability("streamapi-permissions-v1-$mask")
+                    }) {
+                        throw ColibriAllocationFailedException("Bridge did not confirm participant permissions")
+                    }
+                }
                 return handleResponse(response, session, created, participantInfo, keepSession = singleBridgeFallback)
             } catch (e: Exception) {
                 if (e is ColibriStateOutOfSyncException) {

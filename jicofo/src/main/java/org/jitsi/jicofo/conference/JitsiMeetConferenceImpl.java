@@ -404,6 +404,13 @@ public class JitsiMeetConferenceImpl
     /**
      * @return the colibri session manager, late init.
      */
+    @Override
+    public boolean updatePluginPermissions(String endpointId, int mask)
+    {
+        ColibriSessionManager manager = colibriSessionManager;
+        return manager != null && manager.updatePluginPermissions(endpointId, mask);
+    }
+
     private ColibriSessionManager getColibriSessionManager()
     {
         if (colibriSessionManager == null)

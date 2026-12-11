@@ -37,6 +37,9 @@ interface ColibriSessionManager {
     /** Remove a participant, expiring all resources allocated for it */
     fun removeParticipant(participantId: String)
 
+    /** Apply the three media/data permission bits and wait for confirmation from the owning bridge. */
+    fun updatePluginPermissions(endpointId: String, mask: Int): Boolean = false
+
     fun mute(participantId: String, doMute: Boolean, mediaType: MediaType): Boolean =
         mute(setOf(participantId), doMute, mediaType)
     fun mute(participantIds: Set<String>, doMute: Boolean, mediaType: MediaType): Boolean
