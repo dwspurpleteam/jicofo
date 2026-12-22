@@ -800,8 +800,9 @@ class ColibriV2SessionManager @JvmOverloads constructor(
             try {
                 participantInfo.pluginPermissionMask?.let { mask ->
                     if (response !is ConferenceModifiedIQ || response.endpoints.none {
-                        it.id == participantInfo.id && it.hasCapability("streamapi-permissions-v1-$mask")
-                    }) {
+                            it.id == participantInfo.id && it.hasCapability("streamapi-permissions-v1-$mask")
+                        }
+                    ) {
                         throw ColibriAllocationFailedException("Bridge did not confirm participant permissions")
                     }
                 }
