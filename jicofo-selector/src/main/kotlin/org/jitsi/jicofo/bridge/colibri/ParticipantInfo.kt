@@ -28,6 +28,7 @@ class ParticipantInfo(
     parameters: ParticipantAllocationParameters,
     var session: Colibri2Session
 ) {
+    var pluginPermissionMask: Int? = null
     val id = parameters.id
     val statsId = parameters.statsId
     val useSctp = parameters.useSctp

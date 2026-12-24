@@ -138,6 +138,7 @@ class Colibri2Session(
     internal fun sendAllocationRequest(participant: ParticipantInfo): StanzaCollector {
         val request = createRequest(!created)
         val endpoint = participant.toEndpoint(create = true, expire = false).apply {
+            participant.pluginPermissionMask?.let { addCapability("streamapi-permissions-v1-$it") }
             if (participant.audioMuted || participant.videoMuted) {
                 setForceMute(participant.audioMuted, participant.videoMuted)
             }
@@ -237,6 +238,14 @@ class Colibri2Session(
                 colibriSessionManager.endpointIceRestarted(participant, bridgeTransport)
             }
         }
+    }
+
+    internal fun sendPluginPermissions(endpointId: String, mask: Int): StanzaCollector {
+        val endpoint = Colibri2Endpoint.getBuilder().apply {
+            setId(endpointId)
+            addCapability("streamapi-permissions-v1-$mask")
+        }.build()
+        return xmppConnection.createStanzaCollectorAndSend(createRequest().apply { addEndpoint(endpoint) }.build())
     }
 
     internal fun updateForceMute(participants: Set<ParticipantInfo>) {

@@ -66,6 +66,11 @@ public interface JitsiMeetConference extends XmppProvider.Listener
     @Nullable
     String getMeetingId();
 
+    default boolean updatePluginPermissions(String endpointId, int mask)
+    {
+        return false;
+    }
+
     /**
      * Find {@link Participant} for given MUC JID.
      *

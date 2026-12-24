@@ -99,6 +99,7 @@ class Application(
                 conferenceRequest()
                 debug()
                 metrics()
+                pluginPermissions()
                 moveEndpoints()
                 pin()
                 rtcstats()
@@ -108,6 +109,30 @@ class Application(
     }
 
     fun stop() = server.stop()
+
+    private fun Route.pluginPermissions() {
+        val secret = System.getenv("STREAMAPI_CONTROL_SECRET")?.takeIf { it.length >= 32 } ?: return
+        post("/streamapi/permissions") {
+            val supplied = call.request.headers["Authorization"].orEmpty()
+            if (!java.security.MessageDigest.isEqual(supplied.toByteArray(), "Bearer $secret".toByteArray())) {
+                call.respond(HttpStatusCode.Unauthorized)
+                return@post
+            }
+            val body = call.receive<JsonNode>()
+            val mask = body.path("mask")
+            if (!mask.isInt || mask.intValue() !in 0..7) {
+                call.respond(HttpStatusCode.BadRequest)
+                return@post
+            }
+            val conference = conferenceStore.getAllConferences().firstOrNull {
+                it.meetingId == body.path("call_id").asText()
+            }
+            val applied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                conference?.updatePluginPermissions(body.path("endpoint_id").asText(), mask.intValue()) == true
+            }
+            call.respond(if (applied) HttpStatusCode.NoContent else HttpStatusCode.Conflict)
+        }
+    }
 
     private fun Route.metrics() {
         if (config.enablePrometheus) {
